@@ -76,7 +76,6 @@ window.SimUI = (function () {
     let _timeSlider = null;
     let _timeText = null;
     let _playBtn = null;
-    let _dashVisible = false;
     let _optimizing = false;
 
     // ================= 左侧参数面板 =================
@@ -474,12 +473,8 @@ window.SimUI = (function () {
             }
         });
 
-        // 看板开关
-        dom.dashToggle.addEventListener('click', () => {
-            _dashVisible = !_dashVisible;
-            document.getElementById('dashboard').style.display = _dashVisible ? '' : 'none';
-            dom.dashToggle.textContent = _dashVisible ? '🙈 隐藏看板' : '👁 显示看板';
-        });
+        // 自主计算：根据当前手动调整的参数立即重新计算遮蔽覆盖
+        dom.calcBtn.addEventListener('click', recalc);
 
         // 适配视角
         dom.fitBtn.addEventListener('click', () => { if (_cb.onFit) _cb.onFit(); });
@@ -583,5 +578,15 @@ window.SimUI = (function () {
         _playBtn.textContent = playing ? '⏸ 暂停' : '▶ 播放';
     }
 
-    return { init, updateTime, syncPlay, setCam };
+    /** 供外部（如控制台调试）手动触发一次自主计算 */
+    function recalc() {
+        const st = _state;
+        st.tMax = computeTMax(st);
+        st.coverage = window.SimPhysics.computeCoverage(st);
+        buildDashboard();
+        buildTimeline();
+        if (_cb.onChange) _cb.onChange();
+    }
+
+    return { init, updateTime, syncPlay, setCam, recalc };
 })();
