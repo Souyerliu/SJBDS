@@ -246,9 +246,10 @@ window.SimUI = (function () {
         const th = d.theta * Math.PI / 180;
         const x = Math.sin(th) * 50, y = -Math.cos(th) * 50;
         // θ 从 +x（东）起算逆时针；箭头默认朝北，旋转 (90-θ)° 使 θ=0 指向东
+        // translate(-50%,-100%)：三角高 46px，-100% 把底边中心精确放到罗盘圆心
         compass.innerHTML =
             '<span class="compass-n">北</span><span class="compass-e">东</span>' +
-            '<span class="compass-arrow" style="transform:translate(-50%,-50%) rotate(' + (90 - d.theta) + 'deg)"></span>' +
+            '<span class="compass-arrow" style="transform:translate(-50%,-100%) rotate(' + (90 - d.theta) + 'deg)"></span>' +
             '<span class="compass-dot" style="left:' + (50 + x) + '%;top:' + (50 + y) + '%"></span>';
     }
 
