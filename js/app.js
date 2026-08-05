@@ -531,11 +531,11 @@ window.SimApp = (function () {
             const t0 = Math.max(0, t - 5);
             const pa = toWorld(P.missilePosAt(m.pos, dir, m.speed, t0));
             updateLine2(g.userData.seg, pa, w);
-            // 标签
+            // 标签：状态文字“可见/遮蔽中”用蓝色（对应真目标颜色），其余保持原样
             const dist = P.dist(p, [0, 200, 0]);
             const cov = (_state.coverage || {})[m.name];
             const blocked = cov ? P.isBlockedAt(cov, t) : false;
-            g.userData.labelEl.textContent = m.name + '  ' + (blocked ? '🛡遮蔽中' : '可见') + '  ' + Math.round(dist) + 'm';
+            g.userData.labelEl.innerHTML = m.name + '  <span class="label-status">' + (blocked ? '🛡遮蔽中' : '可见') + '</span>  ' + Math.round(dist) + 'm';
             // 遮蔽时头锥变亮、视线锥变红
             g.userData.nose.material.emissive.setHex(blocked ? 0xff2200 : 0x661100);
             g.userData.nose.material.emissiveIntensity = blocked ? 0.8 : 0.4;

@@ -41,6 +41,46 @@ window.SimUI = (function () {
         return { row, input, val };
     }
 
+    /** 滑动条 + 数字输入框 组合控件：拖动/键入均实时联动（输入框支持小数点） */
+    function sliderNumRow(label, value, min, max, step, oninput) {
+        const row = el('div', 'ctl-row ctl-slider-num');
+        el('span', 'ctl-label', row, label);
+        const wrap = el('div', 'ctl-slider', row);
+        const slider = el('input', '', wrap);
+        slider.type = 'range';
+        slider.min = min; slider.max = max; slider.step = step; slider.value = value;
+        const num = el('input', 'ctl-num', row);
+        num.type = 'text';
+        num.inputMode = 'decimal';
+        num.value = value;
+        const clamp = (v) => Math.min(max, Math.max(min, v));
+        slider.addEventListener('input', () => {
+            num.value = slider.value;
+            if (oninput) oninput(+slider.value);
+        });
+        // 解析文本为数字：支持 . 与 , 作为小数点，四舍五入到步进精度
+        const parse = (s) => {
+            const t = s.trim().replace(',', '.');
+            if (t === '' || !/^-?\d*\.?\d*$/.test(t) || !isFinite(+t)) return null;
+            const r = +(+t).toFixed(6);
+            return +((Math.round(r / step) * step).toFixed(6));
+        };
+        const fromNum = (normalize) => {
+            const v = parse(num.value);
+            if (v === null) return;
+            const c = clamp(v);
+            slider.value = c;
+            if (normalize) num.value = c;
+            if (oninput) oninput(c);
+        };
+        num.addEventListener('input', () => fromNum(false));   // 键入过程中不清空输入框
+        num.addEventListener('change', () => fromNum(true));   // 失焦/回车时规范化
+        num.addEventListener('keydown', (e) => {               // 回车即生效
+            if (e.key === 'Enter') { num.blur(); }
+        });
+        return { row, input: num, slider };
+    }
+
     function checkboxRow(label, checked, onchange) {
         const row = el('div', 'ctl-check');
         const lab = el('label', '', row);
@@ -55,9 +95,27 @@ window.SimUI = (function () {
         const row = el('div', 'ctl-row');
         el('span', 'ctl-label', row, label);
         const inp = el('input', 'ctl-num', row);
-        inp.type = 'number';
-        inp.min = min; inp.max = max; inp.step = step; inp.value = value;
-        inp.addEventListener('change', () => { if (onchange) onchange(+inp.value || 0); });
+        inp.type = 'text';
+        inp.inputMode = 'decimal';
+        inp.value = value;
+        // 解析文本为数字：支持 . 与 , 作为小数点，四舍五入到步进精度
+        const parse = (s) => {
+            const t = s.trim().replace(',', '.');
+            if (t === '' || !/^-?\d*\.?\d*$/.test(t) || !isFinite(+t)) return null;
+            const r = +(+t).toFixed(6);
+            return +((Math.round(r / step) * step).toFixed(6));
+        };
+        const update = (normalize) => {
+            const v = parse(inp.value);
+            if (v === null) return;
+            if (normalize) inp.value = v;
+            if (onchange) onchange(v);
+        };
+        inp.addEventListener('input', () => update(false));   // 键入过程中实时更新，不清空输入框
+        inp.addEventListener('change', () => update(true));   // 失焦/回车时规范化
+        inp.addEventListener('keydown', (e) => {              // 回车即生效
+            if (e.key === 'Enter') { inp.blur(); }
+        });
         return { row, input: inp };
     }
 
@@ -161,27 +219,22 @@ window.SimUI = (function () {
             const toggleBody = () => { body.style.display = d.enabled ? '' : 'none'; };
             chk.addEventListener('change', toggleBody);
 
-            // 航向角
-            const thRow = sliderRow('航向 θ°', d.theta, 0, 360, 0.5, (v) => {
+            // 航向角（滑动条 + 数字输入）
+            const thRow = sliderNumRow('航向 θ°', d.theta, 0, 360, 0.5, (v) => {
                 d.theta = v;
-                thVal.textContent = v.toFixed(1) + '°';
                 updateCompass(d, compass);
                 afterChange();
             });
-            const thVal = thRow.val;
-            thVal.textContent = d.theta.toFixed(1) + '°';
             // 简易罗盘指示
             const compass = el('div', 'compass', body);
             updateCompass(d, compass);
             body.appendChild(thRow.row);
 
-            // 速度
-            const spRow = sliderRow('速度 (m/s)', d.speed, 70, 140, 1, (v) => {
+            // 速度（滑动条 + 数字输入）
+            const spRow = sliderNumRow('速度 (m/s)', d.speed, 70, 140, 1, (v) => {
                 d.speed = v;
-                spRow.val.textContent = Math.round(v) + ' m/s';
                 afterChange();
             });
-            spRow.val.textContent = Math.round(d.speed) + ' m/s';
             body.appendChild(spRow.row);
 
             // 干扰弹列表
@@ -196,19 +249,15 @@ window.SimUI = (function () {
                     en.type = 'checkbox'; en.checked = b.enabled;
                     en.title = '启用';
                     en.addEventListener('change', () => { b.enabled = en.checked; afterChange(); });
-                    const td = sliderRow('投放 t', b.tDrop, 0, 120, 0.1, (v) => {
+                    const td = numberRow('投放 t (s)', b.tDrop, 0, 120, 0.1, (v) => {
                         b.tDrop = v;
-                        td.val.textContent = v.toFixed(1) + ' s';
                         afterChange();
                     });
-                    td.val.textContent = b.tDrop.toFixed(1) + ' s';
                     td.row.classList.add('bomb-inline');
-                    const dl = sliderRow('延时', b.delay, 0, 20, 0.1, (v) => {
+                    const dl = numberRow('延时 (s)', b.delay, 0, 20, 0.1, (v) => {
                         b.delay = v;
-                        dl.val.textContent = v.toFixed(1) + ' s';
                         afterChange();
                     });
-                    dl.val.textContent = b.delay.toFixed(1) + ' s';
                     dl.row.classList.add('bomb-inline');
                     brow.appendChild(en);
                     brow.appendChild(td.row);
@@ -474,9 +523,6 @@ window.SimUI = (function () {
             }
         });
 
-        // 自主计算：根据当前手动调整的参数立即重新计算遮蔽覆盖
-        dom.calcBtn.addEventListener('click', recalc);
-
         // 适配视角
         dom.fitBtn.addEventListener('click', () => { if (_cb.onFit) _cb.onFit(); });
 
@@ -579,15 +625,5 @@ window.SimUI = (function () {
         _playBtn.textContent = playing ? '⏸ 暂停' : '▶ 播放';
     }
 
-    /** 供外部（如控制台调试）手动触发一次自主计算 */
-    function recalc() {
-        const st = _state;
-        st.tMax = computeTMax(st);
-        st.coverage = window.SimPhysics.computeCoverage(st);
-        buildDashboard();
-        buildTimeline();
-        if (_cb.onChange) _cb.onChange();
-    }
-
-    return { init, updateTime, syncPlay, setCam, recalc };
+    return { init, updateTime, syncPlay, setCam };
 })();
